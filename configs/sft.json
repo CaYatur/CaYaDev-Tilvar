@@ -1,0 +1,21 @@
+{
+  "_aciklama": "Sohbet eğitimi (SFT). Önce: python data/build_sft.py. Sonra ön eğitim BİTİNCE: python train_sft.py --config configs/sft.json",
+  "base_ckpt": "checkpoints/base_final/ckpt.pt",
+  "data_dir": "data/tilvar_sft",
+  "out_dir": "checkpoints/sft",
+  "tok": "tokenizer/tilvar_48k.json",
+  "epochs": 3,
+  "lr": 3e-05,
+  "min_lr_orani": 0.1,
+  "warmup_orani": 0.05,
+  "weight_decay": 0.01,
+  "grad_clip": 1.0,
+  "batch_token": 8192,
+  "grad_accum": 4,
+  "eval_sayisi": 10,
+  "sabir": 3,
+  "arac_testi": 60,
+  "temp_limit": 85,
+  "temp_resume": 75,
+  "seed": 1337
+}

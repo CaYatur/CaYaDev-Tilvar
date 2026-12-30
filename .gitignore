@@ -1,0 +1,28 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Model weights and exports (download from Hugging Face)
+checkpoints/
+export/
+*.pt
+*.safetensors
+*.gguf
+*.onnx
+
+# Data and indexes
+data/raw/
+data/raw_*/
+data/incoming/
+data/sft/
+data/tilvar_*/
+data/*.bin
+data/arama/*.pkl
+!data/arama/windows_dizin.pkl
+
+# Local files
+logs/
+*.bak
+*.bak_*
+_*/

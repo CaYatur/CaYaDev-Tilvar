@@ -1,0 +1,9 @@
+# The chat server needs PyTorch and tokenizers.
+# PyTorch is installed separately by kur.bat:
+#   NVIDIA GPU:  pip install torch --index-url https://download.pytorch.org/whl/cu128
+#   CPU only:    pip install torch --index-url https://download.pytorch.org/whl/cpu
+tokenizers>=0.20
+# Optional, only for --motor onnx:
+# onnxruntime
+# Optional, only to convert or load safetensors:
+# safetensors
