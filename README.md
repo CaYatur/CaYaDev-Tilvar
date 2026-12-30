@@ -4,7 +4,7 @@ Tilvar is a small language model trained from scratch by CaYaDev. It chats in Tu
 
 <!-- Screenshot: add docs/screenshot.png before publishing -->
 
-Model weights: [Hugging Face](https://huggingface.co/CaYatur/CaYaDev-Tilvar)
+Model weights: [Hugging Face](https://huggingface.co/<hf-kullanici>/Tilvar)
 
 ## Install (Windows)
 
@@ -27,7 +27,7 @@ checkpoints\sft\best.pt
 
 ```bash
 pip install huggingface_hub
-hf download CaYatur/CaYaDev-Tilvar tilvar-v1.pt --local-dir checkpoints/sft
+hf download "<hf-kullanici>/Tilvar" tilvar-v1.pt --local-dir checkpoints/sft
 move checkpoints\sft\tilvar-v1.pt checkpoints\sft\best.pt
 ```
 
@@ -48,7 +48,7 @@ python tilvar_sunucu.py --motor llamacpp --gguf export/tilvar-v1-Q8_0.gguf --dev
 python tilvar_sunucu.py --motor onnx --onnx export/tilvar_fp32.onnx --device cpu
 ```
 
-The llama.cpp engine runs inside this server through the llama.cpp library. It needs the DLLs in `llama_motor/` and a GGUF file.
+The llama.cpp engine runs inside this server through the llama.cpp library. It needs the DLLs in `llama_motor/` and a GGUF file (`gguf/tilvar-v1-Q8_0.gguf` on Hugging Face). The DLLs must be built from llama.cpp with the Tilvar patch; standard, unmodified llama.cpp will not load this GGUF.
 
 ## API
 
@@ -78,4 +78,4 @@ Tilvar has about 183M parameters and is experimental. It can make up facts when 
 
 ## License
 
-Code: Apache-2.0 (draft, see LICENSE). Model weights: see the [model card](https://huggingface.co/CaYatur/CaYaDev-Tilvar).
+Code: [Apache-2.0](LICENSE). Copyright 2026 Çağan Turgut (CaYaDev). Model weights: also Apache-2.0, see the [model card](https://huggingface.co/<hf-kullanici>/Tilvar).
