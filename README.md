@@ -4,7 +4,7 @@ Tilvar is a small language model trained from scratch by CaYaDev. It chats in Tu
 
 <!-- Screenshot: add docs/screenshot.png before publishing -->
 
-Model weights: [Hugging Face](https://huggingface.co/<hf-kullanici>/Tilvar)
+Model weights: [Hugging Face](https://huggingface.co/CaYatur/Tilvar)
 
 ## Install (Windows)
 
@@ -27,7 +27,7 @@ checkpoints\sft\best.pt
 
 ```bash
 pip install huggingface_hub
-hf download "<hf-kullanici>/Tilvar" tilvar-v1.pt --local-dir checkpoints/sft
+hf download "CaYatur/Tilvar" tilvar-v1.pt --local-dir checkpoints/sft
 move checkpoints\sft\tilvar-v1.pt checkpoints\sft\best.pt
 ```
 
@@ -78,4 +78,4 @@ Tilvar has about 183M parameters and is experimental. It can make up facts when 
 
 ## License
 
-Code: [Apache-2.0](LICENSE). Copyright 2026 Çağan Turgut (CaYaDev). Model weights: also Apache-2.0, see the [model card](https://huggingface.co/<hf-kullanici>/Tilvar).
+Code: [Apache-2.0](LICENSE). Copyright 2026 Çağan Turgut (CaYaDev). Model weights: also Apache-2.0, see the [model card](https://huggingface.co/CaYatur/Tilvar).
