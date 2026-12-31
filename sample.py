@@ -3,8 +3,8 @@
 CaYaDev Dil Modeli - bir checkpoint'ten metin üretir.
 
 Kullanım:
-    python sample.py --ckpt checkpoints/tiny/best.pt --prompt "Bir varmış bir yokmuş"
-    python sample.py --ckpt checkpoints/tiny/best.pt --prompt "Once upon a time" --tokens 200 --temp 0.7
+    python sample.py --ckpt checkpoints/sft/best.pt --prompt "Bir varmış bir yokmuş"
+    python sample.py --ckpt checkpoints/sft/best.pt --prompt "Once upon a time" --tokens 200 --temp 0.7
 """
 import argparse
 import os
@@ -12,14 +12,15 @@ import os
 import torch
 from tokenizers import Tokenizer
 
-from model import GPT, GPTConfig
+from model import GPT, GPTConfig, ckpt_yukle
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--ckpt", default="checkpoints/tiny/best.pt")
+    ap.add_argument("--ckpt", default="checkpoints/sft/best.pt")
+    ap.add_argument("--tok", default="tokenizer/tilvar_48k.json", help="tokenizer dosyası")
     ap.add_argument("--prompt", default="Türkiye'nin en büyük şehri")
     ap.add_argument("--tokens", type=int, default=150)
     ap.add_argument("--temp", type=float, default=0.8)
@@ -30,11 +31,11 @@ def main():
     args = ap.parse_args()
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    ck = torch.load(os.path.join(ROOT, args.ckpt), map_location=device)
+    ck = ckpt_yukle(os.path.join(ROOT, args.ckpt), map_location=device)
     model = GPT(GPTConfig(**ck["model_config"])).to(device)
     model.load_state_dict(ck["model"])
     model.eval()
-    tok = Tokenizer.from_file(os.path.join(ROOT, "tokenizer", "cayadev_tok.json"))
+    tok = Tokenizer.from_file(os.path.join(ROOT, args.tok))
 
     ids = torch.tensor([tok.encode(args.prompt).ids], device=device)
     ctx = torch.autocast("cuda", dtype=torch.bfloat16) if device == "cuda" else torch.no_grad()

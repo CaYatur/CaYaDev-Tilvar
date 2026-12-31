@@ -47,7 +47,7 @@ from tokenizers import Tokenizer
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT)
-from model import GPT, GPTConfig  # noqa: E402
+from model import GPT, GPTConfig, ckpt_yukle  # noqa: E402
 from kv_onbellek import KVOnbellek  # noqa: E402
 import araclar  # noqa: E402
 import getirme  # noqa: E402
@@ -126,7 +126,7 @@ class Durum:
                     if st2.st_mtime != st1.st_mtime or st2.st_size != st1.st_size:
                         time.sleep(3)
                         continue
-                    ck = torch.load(gecici, map_location="cpu", weights_only=False)
+                    ck = ckpt_yukle(gecici, map_location="cpu")
                     return ck, st1.st_mtime
                 finally:
                     try:
@@ -141,9 +141,9 @@ class Durum:
     def _dogrudan_oku(self, yol):
         """Sabit (eğitimi bitmiş) dosyayı kopyalamadan okur; bellek eşlemeli yükleme daha hızlıdır."""
         try:
-            ck = torch.load(yol, map_location="cpu", mmap=True, weights_only=False)
+            ck = ckpt_yukle(yol, map_location="cpu", mmap=True)
         except Exception:
-            ck = torch.load(yol, map_location="cpu", weights_only=False)
+            ck = ckpt_yukle(yol, map_location="cpu")
         return ck, os.stat(yol).st_mtime
 
     def yukle(self, ad):
@@ -463,6 +463,7 @@ class Durum:
             # araç tanımı (~550 token) + düşünme + araç sonucu payı + istenen cevap 2048'e sığmıyor: cevap payını küçült
             idx = self.sohbet_istemi(mesajlar, sistem, dusun, min(max_tok, 300) + ek, tanim, devam)
         max_tok = max(1, min(max_tok, self.model.cfg.block_size - len(idx) - ek))
+        yield "istem", str(len(idx))
         idx = torch.tensor([idx], device=self.device)
         if tohum is not None:
             torch.manual_seed(tohum)
@@ -1387,7 +1388,8 @@ def sunucu(durum: Durum):
                     for tur, parca in durum.sohbet(ms, sistem, bool(q.get("dusun")), a["max_tok"], a["temp"], a["top_k"],
                                                    a["top_p"], a["rep"], bool(q.get("arac")), a["ngram"],
                                                    tohum=q.get("tohum") if isinstance(q.get("tohum"), int) else None):
-                        yaz({tur: parca})
+                        if tur != "istem":    # web arayüzünün mevcut akışını koru
+                            yaz({tur: parca})
                     yaz({"sure_sn": round(time.time() - t0, 3)})
                     return yaz({"bitti": True})
                 max_tok = max(1, min(int(q.get("max_tok", 200)), 2000))
@@ -1501,6 +1503,7 @@ def sunucu(durum: Durum):
                 if durum.model is None:
                     return self._openai_hata("model yüklenmedi", 503, "server_error")
                 parcalar, arac_kayit, istemci_cagri, uretilen = [], [], None, 0
+                istem_n = 0
                 try:
                     uretec = durum.sohbet(ms, sistem, bool(q.get("tilvar_think")), a["max_tok"], a["temp"], a["top_k"],
                                           a["top_p"], a["rep"], kendi, a["ngram"], istemci_adlari, devam,
@@ -1517,6 +1520,8 @@ def sunucu(durum: Durum):
                             istemci_cagri = json.loads(parca)["cagri"]
                         elif tur == "sayim":
                             uretilen = int(parca)
+                        elif tur == "istem":
+                            istem_n = int(parca)
                 except Exception as e:
                     return self._openai_hata(str(e), 400)
                 mesaj = {"role": "assistant", "content": "".join(parcalar).strip()}
@@ -1532,7 +1537,7 @@ def sunucu(durum: Durum):
                     mesaj["tilvar_kaynaklar"] = kaynaklar     # önce ara modunda kullanılan belge kaynakları
                 self._json({"id": kimlik, "object": "chat.completion", "created": olustu, "model": model_adi,
                             "choices": [{"index": 0, "message": mesaj, "finish_reason": bitis, "logprobs": None}],
-                            "usage": {"prompt_tokens": 0, "completion_tokens": uretilen, "total_tokens": uretilen}})
+                            "usage": {"prompt_tokens": istem_n, "completion_tokens": uretilen, "total_tokens": istem_n + uretilen}})
             finally:
                 if not akisa_gecildi:
                     durum.kilit.release()

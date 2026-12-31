@@ -16,7 +16,7 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT)
 import numpy as np  # noqa: E402
 
-from model import GPT, GPTConfig  # noqa: E402
+from model import GPT, GPTConfig, ckpt_yukle  # noqa: E402
 
 
 def buyut(sd, mcd, yeni):
@@ -74,7 +74,7 @@ def main():
         n = os.path.getsize(p) / 2
         print(f"  {g:8s} %{100 * x / sum(w.values()):5.2f} | {n / 1e6:7.1f}M token | {cfg['max_tokens'] * x / sum(w.values()) / n:.2f} kez")
 
-    ck = torch.load(os.path.join(ROOT, a.base), map_location="cpu", mmap=True, weights_only=False)
+    ck = ckpt_yukle(os.path.join(ROOT, a.base), map_location="cpu", mmap=True)
     seen, want = ck.get("tokens_seen", 0), ck.get("config", {}).get("max_tokens", 0)
     if seen < want and not a.erken and "ortalama" not in ck:      # ortala.py çıktısı: son anlık kopyalar, bitmiş sayılır
         sys.exit(f"Base bitmemiş: {seen / 1e6:.0f}M / {want / 1e6:.0f}M token.")

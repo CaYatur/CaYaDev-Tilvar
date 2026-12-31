@@ -25,7 +25,8 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 def ortala(yollar):
     top, ilk = None, None
     for y in yollar:
-        ck = torch.load(y, map_location="cpu", weights_only=False)
+        from model import ckpt_yukle
+        ck = ckpt_yukle(y, map_location="cpu")
         sd = {k.replace("_orig_mod.", ""): v.float() for k, v in ck["model"].items()}
         if top is None:
             top, ilk = {k: v.clone() for k, v in sd.items()}, ck
@@ -69,7 +70,8 @@ def main():
     torch.save(ck, os.path.join(d, "ortalama.pt"))
     print("ortalama:", [os.path.basename(s) for s in snaps], flush=True)
     if a.sec:
-        son = torch.load(os.path.join(d, "ckpt.pt"), map_location="cpu", weights_only=False)
+        from model import ckpt_yukle
+        son = ckpt_yukle(os.path.join(d, "ckpt.pt"), map_location="cpu")
         k_son, k_ort = val_kaybi(son), val_kaybi(ck)
         iyi = "ortalama.pt" if k_ort < k_son else "ckpt.pt"
         shutil.copy2(os.path.join(d, iyi), os.path.join(d, "secilen.pt"))

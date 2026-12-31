@@ -2,7 +2,7 @@
 """
 Tilvar sohbet eğitimi (SFT): bitmiş ön eğitim checkpoint'inden başlar.
 
-    python data/build_sft.py                          # veriyi hazırla
+    # Veri hazırlama: README.md, Training from scratch bölümü
     python train_sft.py --config configs/sft.json     # eğit (ön eğitim bitmeden başlamaz)
     python train_sft.py --config configs/sft.json --resume   # ckpt.pt varsa kaldığı adımdan devam
 
@@ -63,8 +63,11 @@ def parse():
 
 def bos_vram_mb():
     """nvidia-smi ile sorar; torch üstünden sormak GPU'da bellek ayırıp çalışan eğitimi düşürebilir."""
-    out = subprocess.run(["nvidia-smi", "--query-gpu=memory.free", "--format=csv,noheader,nounits"],
-                         capture_output=True, text=True, timeout=10).stdout
+    try:
+        out = subprocess.run(["nvidia-smi", "--query-gpu=memory.free", "--format=csv,noheader,nounits"],
+                             capture_output=True, text=True, timeout=10).stdout
+    except FileNotFoundError:
+        return None    # nvidia-smi olmayan makinelerde GPU kontrolünü atla
     return float(out.strip().splitlines()[0])
 
 
@@ -76,7 +79,7 @@ import numpy as np  # noqa: E402
 import torch  # noqa: E402
 from tokenizers import Tokenizer  # noqa: E402
 
-from model import GPT, GPTConfig  # noqa: E402
+from model import GPT, GPTConfig, ckpt_yukle  # noqa: E402
 from sft_format import STOP_IDS, check_tokenizer, render  # noqa: E402
 
 
@@ -303,12 +306,27 @@ def main():
     cfg, device = CFG, DEVICE
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
+    gerekli = [
+        (cfg["base_ckpt"], "Temel checkpoint", "--base_ckpt"),
+        (os.path.join(cfg["data_dir"], "train.npz"), "SFT eğitim verisi", "--data_dir"),
+        (os.path.join(cfg["data_dir"], "eval.npz"), "SFT doğrulama verisi", "--data_dir"),
+        (cfg["tok"], "Tokenizer", "--tok"),
+    ]
+    if RESUME:
+        gerekli.append((os.path.join(cfg["out_dir"], "ckpt.pt"), "Devam checkpoint'i (--resume; best.pt ile tam devam edilemez)", "--out_dir"))
+    eksik = [f"- {ad}: {os.path.join(ROOT, yol)} ({secenek} ile değiştirilebilir)"
+             for yol, ad, secenek in gerekli if not os.path.isfile(os.path.join(ROOT, yol))]
+    if eksik:
+        sys.exit("Gerekli dosyalar bulunamadı:\n" + "\n".join(eksik) + "\n"
+                 "Eğitim verileri ve temel checkpoint'ler bu depoya dahil değildir. "
+                 "README.md içindeki 'Training from scratch' bölümüne bakın.")
+
     # Checkpoint'i açmadan ÖNCE bak: Windows'ta açık dosya, süren ön eğitimin kaydını (os.replace) çökertebilir.
     if device == "cuda" or os.path.basename(cfg["base_ckpt"]) in ("ckpt.pt", "best.pt"):
         bos = bos_vram_mb()
-        if bos < cfg["min_vram_mb"]:
+        if bos is not None and bos < cfg["min_vram_mb"]:
             sys.exit(f"GPU dolu: {bos:.0f} MB boş. Ön eğitim ya da başka bir model açık görünüyor; önce onu kapatın.")
-    ck = torch.load(os.path.join(ROOT, cfg["base_ckpt"]), map_location="cpu", mmap=True, weights_only=False)
+    ck = ckpt_yukle(os.path.join(ROOT, cfg["base_ckpt"]), map_location="cpu", mmap=True)
     done, want = ck.get("tokens_seen", 0), ck.get("config", {}).get("max_tokens", 0)
     if want and done < 0.999 * want:
         msg = f"Ön eğitim bitmemiş: {done / 1e6:.0f}M / {want / 1e6:.0f}M token."
@@ -409,7 +427,7 @@ def main():
         if not os.path.exists(ckpt_path):
             sys.exit(f"--resume verildi ama {ckpt_path} yok. Bu klasörde çökme korumalı kayıt yok; "
                      "best.pt yalnız model ağırlıklarını tutar (optimizer/adım/RNG yok), ondan tam devam edilemez.")
-        rk = torch.load(ckpt_path, map_location="cpu", weights_only=False)
+        rk = ckpt_yukle(ckpt_path, map_location="cpu")
         ayni_plan = rk.get("veri_imzasi") == imza and rk.get("N") == N
         if not ayni_plan:
             eski = {k: v for k, v in (rk.get("config") or {}).items() if k != "max_adim"}
@@ -502,7 +520,7 @@ def main():
             duraklat_cik(son_adim)
 
     ckpt_kaydet(son_adim if son_adim else 0, bitti=True)
-    ck = torch.load(os.path.join(out_dir, "best.pt"), map_location=device, weights_only=False)
+    ck = ckpt_yukle(os.path.join(out_dir, "best.pt"), map_location=device)
     model.load_state_dict(ck["model"])
     t = arac_testi(model, ev, tok, cfg["arac_testi"], device, ctx)
     print("Araç testi:", t)

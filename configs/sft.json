@@ -1,5 +1,5 @@
 {
-  "_aciklama": "Sohbet eğitimi (SFT). Önce: python data/build_sft.py. Sonra ön eğitim BİTİNCE: python train_sft.py --config configs/sft.json",
+  "_aciklama": "Sohbet eğitimi (SFT). Önce veriyi hazırlayın (README.md, Training from scratch bölümü). Sonra ön eğitim BİTİNCE: python train_sft.py --config configs/sft.json",
   "base_ckpt": "checkpoints/base_final/ckpt.pt",
   "data_dir": "data/tilvar_sft",
   "out_dir": "checkpoints/sft",
