@@ -29,7 +29,7 @@ import numpy as np
 import torch
 from tokenizers import Tokenizer
 
-from model import GPT, GPTConfig
+from model import GPT, GPTConfig, ckpt_yukle
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 
@@ -141,6 +141,13 @@ def parse_args():
     return cfg, args.resume
 
 
+def gerekli_dosya(yol):
+    if not os.path.isfile(yol):
+        sys.exit(f"Gerekli dosya bulunamadı: {yol}\n"
+                 "Eğitim verileri ve temel checkpoint'ler bu depoya dahil değildir. "
+                 "Kendi dosyalarınızı hazırlamak için README.md içindeki 'Training from scratch' bölümüne bakın.")
+
+
 def main():
     cfg, resume = parse_args()
     torch.manual_seed(cfg["seed"])
@@ -156,16 +163,23 @@ def main():
     val_dir = os.path.join(ROOT, cfg["val_data_dir"] or cfg["data_dir"])
 
     def mm(d, name):
-        return np.memmap(os.path.join(d, name), dtype=np.uint16, mode="r")
+        yol = os.path.join(d, name)
+        gerekli_dosya(yol)
+        return np.memmap(yol, dtype=np.uint16, mode="r")
 
     # Dil bazlı dosyalar varsa TR/EN karışım oranı eğitim sırasında ayarlanır
     lang_split = os.path.exists(os.path.join(data_dir, "train_tr.bin"))
     group_mix = None
     if cfg["mix_json"]:
         # Grup karışımı: ağırlıklar normalize edilir, yalnız var olan dosyalar kullanılır
-        wts = json.load(open(os.path.join(ROOT, cfg["mix_json"]), encoding="utf-8"))
+        mix_yolu = os.path.join(ROOT, cfg["mix_json"])
+        gerekli_dosya(mix_yolu)
+        wts = json.load(open(mix_yolu, encoding="utf-8"))
         wts = {g: w for g, w in wts.items() if not g.startswith("_")
                and os.path.exists(os.path.join(data_dir, f"train_{g}.bin")) and w > 0}
+        if not wts:
+            sys.exit(f"{data_dir}: {mix_yolu} ile eşleşen train_<grup>.bin eğitim verisi bulunamadı. "
+                     "README.md içindeki 'Training from scratch' bölümüne bakın.")
         tot_w = sum(wts.values())
         group_mix = ([mm(data_dir, f"train_{g}.bin") for g in wts], np.array([w / tot_w for w in wts.values()]))
         lang_split = False
@@ -185,6 +199,7 @@ def main():
             sys.exit("cooldown_mix_json için mix_json da verilmeli")
 
         def load_w(path, strict):
+            gerekli_dosya(os.path.join(ROOT, path))
             w = json.load(open(os.path.join(ROOT, path), encoding="utf-8"))
             w = {g: x for g, x in w.items() if not g.startswith("_") and x > 0}
             eksik = [g for g in w if not os.path.exists(os.path.join(data_dir, f"train_{g}.bin"))]
@@ -205,6 +220,7 @@ def main():
     val_data = mm(val_dir, "val.bin")
     meta_path = os.path.join(val_dir, "meta.json")
     meta = json.load(open(meta_path, encoding="utf-8")) if os.path.exists(meta_path) else {}
+    gerekli_dosya(os.path.join(ROOT, cfg["tok_path"]))
     tok = Tokenizer.from_file(os.path.join(ROOT, cfg["tok_path"]))
     if tok.get_vocab_size() > cfg["vocab_size"]:
         sys.exit(f"vocab_size ({cfg['vocab_size']}) tokenizer'dan ({tok.get_vocab_size()}) küçük!")
@@ -283,7 +299,7 @@ def main():
     step, tokens_seen, best_val = 0, 0, float("inf")
     ckpt_path = os.path.join(out_dir, "ckpt.pt")
     if resume and os.path.exists(ckpt_path):
-        ck = torch.load(ckpt_path, map_location=device, weights_only=False)
+        ck = ckpt_yukle(ckpt_path, map_location=device)
         model.load_state_dict(ck["model"])
         optim.load_state_dict(ck["optim"])
         step, best_val = ck["step"], ck.get("best_val", best_val)

@@ -72,6 +72,16 @@ The llama.cpp engine runs inside this server through the llama.cpp library. It n
 - `ara_egitim.py`, `ortala.py`: continued training and checkpoint averaging
 - `configs/`: training configurations
 
+### Training from scratch
+
+Training data and base/intermediate checkpoints are intentionally not included in this repository. To train your own model, supply your own data:
+
+- **Pretraining:** Put UTF-8 JSONL files named `tr_*.jsonl` and `en_*.jsonl` in `data/raw/`, with one `{"text": "..."}` object per line. Run `python data/tokenize_corpus.py --tok tokenizer/tilvar_48k.json --raw_dir data/raw --out_dir data/tilvar_v48k` to create `train_tr.bin`, `train_en.bin` and `val.bin` (uint16 token ids). Then run `python train.py --config configs/base_final.json --mix_json "" --cooldown_mix_json ""`. For a single corpus, provide `train.bin` instead and make sure there is no `train_tr.bin`.
+- **Grouped pretraining:** `configs/base_final.json` expects `data/mix_v2.json`, `data/mix_cooldown.json` and `data/tilvar_v48k/train_<group>.bin`, plus `val.bin`. Add `--groups` to the tokenization command and create both JSON mixture files, for example `{"tr": 0.6, "en": 0.4}`.
+- **Chat fine-tuning:** `train_sft.py` expects `checkpoints/base_final/ckpt.pt` from your pretraining, plus `data/tilvar_sft/train.npz` and `eval.npz`. Override these with `--base_ckpt` and `--data_dir`. Format conversations with `sft_format.render` and create loss masks with `sft_format.loss_mask`. Each NPZ file contains concatenated token ids (`ids`), the corresponding `mask`, example boundaries `off` (starting at 0 and ending at `len(ids)`), one source index per example (`src`) and source `names`. To start from the published chat model, use `--base_ckpt checkpoints/sft/best.pt` and a separate output directory such as `--out_dir checkpoints/my_sft`.
+
+Only load model files and checkpoints from sources you trust.
+
 ## Limitations
 
 Tilvar has about 183M parameters and is experimental. It can make up facts when answering from memory, is weak on math word problems, does not reliably follow system prompts that change its persona, and writes short, weak stories. It is not suitable for medical, legal or other important decisions.

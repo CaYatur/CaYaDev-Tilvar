@@ -33,7 +33,8 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--dtype", default="float32", choices=["float32", "bfloat16"])
     a = ap.parse_args()
-    ck = torch.load(a.ckpt, map_location="cpu", weights_only=False, mmap=True)
+    from model import ckpt_yukle
+    ck = ckpt_yukle(a.ckpt, map_location="cpu", mmap=True)
     mc, sd = ck["model_config"], ck["model"]
     sd = {k.removeprefix("_orig_mod."): v for k, v in sd.items()}
     for k in ("canon", "mtp_weight", "logit_softcap"):

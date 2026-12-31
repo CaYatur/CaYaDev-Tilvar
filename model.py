@@ -10,13 +10,41 @@ Bileşenler:
 - PyTorch scaled_dot_product_attention (Flash/mem-efficient çekirdekler)
 - İsteğe bağlı gradient checkpointing (büyük modelleri 8 GB'a sığdırmak için)
 """
+import importlib
 import math
+import threading
+from contextlib import nullcontext
 from dataclasses import dataclass
 
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from torch.utils.checkpoint import checkpoint
+
+
+_CKPT_KILIDI = threading.RLock()
+
+
+def ckpt_yukle(yol, **kwargs):
+    """Checkpoint'i güvenli modda yükler. Eğitim kayıtları için yalnız NumPy RNG verilerine izin verir."""
+    izinli = []
+    baglam = getattr(torch.serialization, "safe_globals", None)
+    try:
+        import numpy as np
+    except ImportError:
+        np = None
+    if np is not None and baglam is not None:
+        multi = importlib.import_module("numpy._core.multiarray" if hasattr(np, "_core") else "numpy.core.multiarray")
+        izinli = [
+            (multi._reconstruct, "numpy.core.multiarray._reconstruct"),
+            (multi._reconstruct, "numpy._core.multiarray._reconstruct"),
+            np.ndarray,
+            np.dtype,
+            type(np.dtype(np.uint32)),
+        ]
+    with _CKPT_KILIDI:
+        with baglam(izinli) if izinli else nullcontext():
+            return torch.load(yol, weights_only=True, **kwargs)
 
 
 @dataclass

@@ -26,14 +26,19 @@ ap.add_argument("--is_parcacigi", type=int, default=4)
 
 def yukle(yol, device):
     import torch
-    from model import GPT, GPTConfig
+    from model import GPT, GPTConfig, ckpt_yukle
     if os.path.basename(yol) in ("ckpt.pt", "best.pt") and "base_final" in yol:
         import subprocess    # train_sft içe alınmaz: içe alınınca CUDA_VISIBLE_DEVICES=-1 yapıp GPU'yu kapatıyor
-        bos = float(subprocess.run(["nvidia-smi", "--query-gpu=memory.free", "--format=csv,noheader,nounits"],
-                                   capture_output=True, text=True, timeout=10).stdout.strip().splitlines()[0])
-        if bos < 5000:
-            sys.exit("Ön eğitim sürerken bu dosya açılmaz (Windows'ta kaydı bozabilir). pre_decay.pt kullanın.")
-    ck = torch.load(yol, map_location="cpu", mmap=True, weights_only=False)
+        try:
+            sonuc = subprocess.run(["nvidia-smi", "--query-gpu=memory.free", "--format=csv,noheader,nounits"],
+                                   capture_output=True, text=True, timeout=10)
+        except FileNotFoundError:
+            sonuc = None    # nvidia-smi yoksa GPU kontrolü atlanır
+        if sonuc is not None:
+            bos = float(sonuc.stdout.strip().splitlines()[0])
+            if bos < 5000:
+                sys.exit("Ön eğitim sürerken bu dosya açılmaz (Windows'ta kaydı bozabilir). pre_decay.pt kullanın.")
+    ck = ckpt_yukle(yol, map_location="cpu", mmap=True)
     m = GPT(GPTConfig(**ck["model_config"]))
     m.load_state_dict({k.replace("_orig_mod.", ""): v for k, v in ck["model"].items()})
     del ck
